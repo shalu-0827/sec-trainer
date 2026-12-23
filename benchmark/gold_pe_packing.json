@@ -1,0 +1,33 @@
+{
+  "target": "加壳与脱壳",
+  "nodes": [
+    {"id": "os_principles", "name": "操作系统原理", "difficulty": 2, "category": "系统基础"},
+    {"id": "asm", "name": "x86汇编语言", "difficulty": 3, "category": "逆向基础"},
+    {"id": "pe_format", "name": "PE文件结构", "difficulty": 3, "category": "逆向基础"},
+    {"id": "reverse_basics", "name": "逆向工程基础", "difficulty": 3, "category": "逆向基础"},
+    {"id": "static_tools", "name": "静态分析工具", "difficulty": 3, "category": "工具"},
+    {"id": "packing_principle", "name": "加壳原理", "difficulty": 4, "category": "恶意代码分析"},
+    {"id": "packer_identify", "name": "常见壳识别", "difficulty": 4, "category": "恶意代码分析"},
+    {"id": "entry_section", "name": "入口点与节区分析", "difficulty": 4, "category": "恶意代码分析"},
+    {"id": "dynamic_debug", "name": "动态调试", "difficulty": 4, "category": "逆向基础"},
+    {"id": "memory_dump", "name": "内存转储", "difficulty": 4, "category": "恶意代码分析"},
+    {"id": "unpacking", "name": "脱壳", "difficulty": 5, "category": "恶意代码分析"},
+    {"id": "packing_unpacking", "name": "加壳与脱壳", "difficulty": 5, "category": "恶意代码分析"}
+  ],
+  "edges": [
+    {"from": "os_principles", "to": "pe_format"},
+    {"from": "asm", "to": "reverse_basics"},
+    {"from": "pe_format", "to": "reverse_basics"},
+    {"from": "reverse_basics", "to": "static_tools"},
+    {"from": "pe_format", "to": "packing_principle"},
+    {"from": "packing_principle", "to": "packer_identify"},
+    {"from": "pe_format", "to": "entry_section"},
+    {"from": "packer_identify", "to": "entry_section"},
+    {"from": "entry_section", "to": "dynamic_debug"},
+    {"from": "dynamic_debug", "to": "memory_dump"},
+    {"from": "memory_dump", "to": "unpacking"},
+    {"from": "entry_section", "to": "unpacking"},
+    {"from": "unpacking", "to": "packing_unpacking"},
+    {"from": "packer_identify", "to": "packing_unpacking"}
+  ]
+}

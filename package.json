@@ -1,0 +1,22 @@
+{
+  "name": "sec-trainer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild frontend/ts/main.ts --bundle --outfile=frontend/dist/main.js --format=esm --sourcemap",
+    "watch": "esbuild frontend/ts/main.ts --bundle --outfile=frontend/dist/main.js --format=esm --sourcemap --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@opencode-ai/sdk": "^1.18.0",
+    "d3": "^7.9.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/d3": "^7.4.0",
+    "@types/qrcode": "^1.5.6",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.5.0"
+  }
+}

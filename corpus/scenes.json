@@ -1,0 +1,20 @@
+{
+  "scenes": [
+    {
+      "id": "web",
+      "name": "Web漏洞实训",
+      "description": "SQL注入、XSS、CSRF、文件上传与命令执行等常见 Web 漏洞的原理、利用与防御"
+    },
+    {
+      "id": "intranet",
+      "name": "内网渗透实训",
+      "description": "信息收集、端口扫描、权限提升、横向移动与域渗透的完整攻击链"
+    },
+    {
+      "id": "malware",
+      "name": "恶意代码分析实训",
+      "description": "PE 结构识别、加壳脱壳、静态与动态分析、沙箱行为与 C2 通信分析"
+    }
+  ],
+  "default": "web"
+}

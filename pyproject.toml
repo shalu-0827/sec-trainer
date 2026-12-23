@@ -1,0 +1,19 @@
+[project]
+name = "sec-trainer"
+version = "0.1.0"
+description = "网络攻防实训智能导教系统（基于大模型的前置技能图谱与实训导教）"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic",
+    "python-dotenv",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "httpx",
+]
+
+[tool.uv]

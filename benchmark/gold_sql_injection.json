@@ -1,0 +1,31 @@
+{
+  "target": "SQL注入",
+  "nodes": [
+    {"id": "db_basics", "name": "数据库基础", "difficulty": 1, "category": "数据库"},
+    {"id": "sql_syntax", "name": "SQL语法", "difficulty": 2, "category": "数据库"},
+    {"id": "http_protocol", "name": "HTTP协议", "difficulty": 2, "category": "Web基础"},
+    {"id": "web_server", "name": "Web服务器", "difficulty": 2, "category": "Web基础"},
+    {"id": "input_handling", "name": "输入参数与表单", "difficulty": 2, "category": "Web基础"},
+    {"id": "injection_principle", "name": "SQL注入原理", "difficulty": 3, "category": "Web漏洞"},
+    {"id": "union_injection", "name": "联合查询注入", "difficulty": 4, "category": "Web漏洞"},
+    {"id": "error_injection", "name": "报错注入", "difficulty": 4, "category": "Web漏洞"},
+    {"id": "boolean_blind", "name": "布尔盲注", "difficulty": 4, "category": "Web漏洞"},
+    {"id": "time_blind", "name": "时间盲注", "difficulty": 4, "category": "Web漏洞"},
+    {"id": "sql_injection", "name": "SQL注入", "difficulty": 5, "category": "Web漏洞"}
+  ],
+  "edges": [
+    {"from": "db_basics", "to": "sql_syntax"},
+    {"from": "sql_syntax", "to": "injection_principle"},
+    {"from": "http_protocol", "to": "web_server"},
+    {"from": "web_server", "to": "input_handling"},
+    {"from": "input_handling", "to": "injection_principle"},
+    {"from": "injection_principle", "to": "union_injection"},
+    {"from": "injection_principle", "to": "error_injection"},
+    {"from": "injection_principle", "to": "boolean_blind"},
+    {"from": "injection_principle", "to": "time_blind"},
+    {"from": "union_injection", "to": "sql_injection"},
+    {"from": "error_injection", "to": "sql_injection"},
+    {"from": "boolean_blind", "to": "sql_injection"},
+    {"from": "time_blind", "to": "sql_injection"}
+  ]
+}

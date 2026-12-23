@@ -1,0 +1,371 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sec-trainer · 网络攻防实训智能导教系统</title>
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232d7a74' d='M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3z'/%3E%3C/svg%3E"
+  />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- 顶部栏：场景选择 + 输入框 + 生成 / 重新生成 / 色盲模拟 / 重置 按钮 -->
+  <header id="topbar">
+    <h1>sec-trainer</h1>
+    <div class="search">
+      <select id="scene-select" title="选择实训场景（决定核验所用的攻防语料库）"></select>
+      <input
+        id="target-input"
+        type="text"
+        list="target-suggestions"
+        placeholder="输入实训目标，如 SQL注入 / 域渗透 / 加壳"
+        autocomplete="off"
+        aria-label="实训目标"
+      />
+      <datalist id="target-suggestions"></datalist>
+      <button id="mic-btn" class="ghost-btn" type="button" title="语音输入目标">语音</button>
+      <button id="generate-btn">生成图谱</button>
+      <button id="regenerate-btn" title="忽略缓存，强制重新生成">重新生成</button>
+      <button id="share-btn" class="ghost-btn" type="button" title="手机/平板访问地址与二维码">手机访问</button>
+      <div class="more-menu">
+        <button
+          id="more-btn"
+          class="ghost-btn"
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          title="更多工具"
+        >
+          更多 ▾
+        </button>
+        <div id="more-menu-panel" class="more-menu-panel hidden" role="menu">
+          <button
+            id="colorblind-btn"
+            type="button"
+            role="menuitem"
+            title="开启后以绿色盲（Deuteranopia）视觉显示图谱颜色，验证形状编码的可读性"
+          >
+            色盲模拟
+          </button>
+          <button id="help-btn" class="ghost-btn" type="button" role="menuitem" title="使用说明与快捷键">帮助</button>
+          <button id="reset-btn" type="button" role="menuitem">重置进度</button>
+        </div>
+      </div>
+    </div>
+    <div id="user-area" class="user-area"></div>
+  </header>
+
+  <!-- 顶部提示条：成功 / 错误信息都显示在这 -->
+  <div id="banner" class="hidden"></div>
+  <div id="demo-banner" class="demo-banner hidden">
+    <span>离线演示模式：只使用预置数据，不连接 AI 服务。</span>
+    <button id="demo-exit" class="link-btn" type="button">退出演示模式</button>
+  </div>
+
+  <main id="workspace">
+    <!-- 左侧栏：学习进度 / 关键缺失 / 图例 -->
+    <aside id="left-rail" aria-label="学习进度侧栏">
+      <section class="card">
+        <h2>实训进度</h2>
+        <div class="stat-row">
+          <span>目标</span>
+          <b id="rail-target">—</b>
+        </div>
+        <div class="stat-row">
+          <span>已掌握</span>
+          <b id="rail-mastered">0</b>
+        </div>
+        <div class="stat-row">
+          <span>缺失</span>
+          <b id="rail-missing">—</b>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>薄弱前置</h2>
+        <div id="rail-critical"><p class="muted">暂无</p></div>
+      </section>
+
+      <section class="card" id="legend-card">
+        <h2>图例</h2>
+        <ul>
+          <li><span class="legend-swatch swatch-unmastered"></span>未掌握</li>
+          <li><span class="legend-swatch swatch-mastered"></span>已掌握</li>
+          <li><span class="legend-swatch swatch-target"></span>目标</li>
+          <li><span class="legend-swatch swatch-critical"></span>关键缺失</li>
+          <li><span class="legend-swatch swatch-edge"></span>依赖边（前置 → 后续）</li>
+        </ul>
+      </section>
+    </aside>
+
+    <!-- 可拖动分隔条：左右侧栏宽度可调，双击恢复默认 -->
+    <div
+      id="left-resizer"
+      class="resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="调整左侧栏宽度"
+      title="拖动调整左栏宽度，双击恢复默认"
+      tabindex="0"
+    ></div>
+
+    <!-- 中间画布：D3 图谱绘制在这里 -->
+    <section id="graph-panel">
+      <svg id="graph"></svg>
+      <div id="graph-empty">
+        <p class="empty-title">网络攻防实训智能导教系统</p>
+        <p class="empty-sub">选择实训场景，输入攻防目标知识，点击「生成图谱」查看它的前置技能依赖关系与实训步骤</p>
+        <div class="quick-targets" id="quick-targets">
+          <span class="muted">试试：</span>
+          <button type="button" data-target="SQL注入" data-scene="web">SQL注入</button>
+          <button type="button" data-target="域渗透" data-scene="intranet">域渗透</button>
+          <button type="button" data-target="加壳与脱壳" data-scene="malware">加壳与脱壳</button>
+        </div>
+      </div>
+      <div id="graph-loading" class="graph-loading hidden" aria-live="polite">
+        <div class="spinner"></div>
+        <p id="graph-loading-text">正在加载图谱…</p>
+      </div>
+      <div id="tooltip" class="hidden"></div>
+    </section>
+
+    <div
+      id="right-resizer"
+      class="resizer"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="调整右侧栏宽度"
+      title="拖动调整右栏宽度，双击恢复默认"
+      tabindex="0"
+    ></div>
+
+    <!-- 右侧栏：诊断 / 学习路径 / 一键生成计划 -->
+    <aside id="right-panel" aria-label="诊断与实训侧栏">
+      <details class="panel-group" open>
+        <summary><span class="group-title">实训</span><span class="group-hint">主流程</span></summary>
+        <div class="group-body">
+          <section class="card">
+            <h2>能力诊断</h2>
+            <details class="result-details" data-result-details="diagnose">
+              <summary>查看诊断结果</summary>
+              <div id="diagnose-box" class="result-body"></div>
+            </details>
+          </section>
+
+          <section class="card">
+            <h2>实训步骤指引</h2>
+            <details class="result-details" data-result-details="path">
+              <summary>查看实训步骤</summary>
+              <div id="path-list" class="result-body"></div>
+            </details>
+          </section>
+
+          <section class="card">
+            <h2>个性化实训计划</h2>
+            <button id="plan-btn">一键生成实训计划</button>
+            <details class="result-details" data-result-details="plan">
+              <summary>查看计划结果</summary>
+              <div id="plan-box" class="result-body"><p class="muted">生成图谱后可一键编排个性化实训计划</p></div>
+            </details>
+          </section>
+
+          <section class="card">
+            <h2>引导式实训任务卡</h2>
+            <button id="task-btn" type="button">生成任务卡</button>
+            <div id="task-summary" class="muted">把学习路径变成可执行步骤，含关键操作、注意事项、自检点和推荐靶场</div>
+          </section>
+        </div>
+      </details>
+
+      <details class="panel-group" open>
+        <summary><span class="group-title">练习与评估</span><span class="group-hint">做题 / 报告 / 日志</span></summary>
+        <div class="group-body">
+          <section class="card">
+            <h2>习题练习</h2>
+            <div class="exercise-actions">
+              <button id="exercise-btn">生成习题</button>
+              <button id="wrong-btn">错题本</button>
+              <button id="stats-btn">答题统计</button>
+            </div>
+            <details class="result-details" data-result-details="exercise">
+              <summary>查看习题 / 答题结果</summary>
+              <div id="exercise-box" class="muted result-body">生成图谱后，可针对目标知识点进行单选题练习</div>
+            </details>
+          </section>
+
+          <section class="card">
+            <h2>实训报告</h2>
+            <div class="exercise-actions">
+              <button id="report-btn">生成我的实训报告</button>
+              <button id="report-export-btn">导出报告</button>
+              <button id="report-speak-btn" class="ghost-btn" type="button" title="朗读当前报告">朗读报告</button>
+            </div>
+            <details class="result-details" data-result-details="report">
+              <summary>查看报告结果</summary>
+              <div id="report-box" class="muted result-body">根据掌握进度与答题记录，生成综合成绩、优势不足与提升建议</div>
+            </details>
+          </section>
+
+          <section class="card">
+            <h2>实训日志</h2>
+            <button id="logs-btn">刷新我的日志</button>
+            <details class="result-details" data-result-details="logs">
+              <summary>查看日志结果</summary>
+              <div id="logs-box" class="muted result-body">记录登录、生成图谱、标记掌握、答题、纠错等操作</div>
+            </details>
+          </section>
+
+          <section class="card hidden" id="teaching-card">
+            <h2>教学管理<span id="teaching-role" class="role-badge"></span></h2>
+            <div id="teaching-box" class="muted">仅教师 / 管理员可见</div>
+            <p class="table-hint muted">表格较宽时可左右滑动，或拖动右侧分隔条加宽侧栏。</p>
+            <div id="admin-box" class="admin-box hidden">
+              <div class="admin-row">
+                <input id="new-user-name" placeholder="用户名（≥3位）" />
+                <input id="new-user-pass" type="password" placeholder="口令（≥6位）" />
+                <select id="new-user-role">
+                  <option value="student">学员</option>
+                  <option value="teacher">教师</option>
+                  <option value="admin">管理员</option>
+                </select>
+                <button id="create-user-btn">创建用户</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </details>
+
+      <details class="panel-group" id="advanced-tools-group">
+        <summary><span class="group-title">高级工具</span><span class="group-hint">纠错 / 核验 / 主动学习</span></summary>
+        <div class="group-body">
+          <section class="card">
+            <h2>依赖边纠错（人工反馈）</h2>
+            <div class="edge-edit-row">
+              <select id="edge-from"></select>
+              <span>→</span>
+              <select id="edge-to"></select>
+              <button id="edge-add-btn">添加</button>
+            </div>
+            <div id="edge-list" class="muted">暂无图谱可编辑</div>
+            <div id="correction-info" class="muted">人工修正会在「重新生成」后自动保留</div>
+            <button id="correction-clear-btn">清空人工修正</button>
+          </section>
+
+          <section class="card">
+            <h2>语料核验（检索增强）</h2>
+            <button id="verify-btn">核验依赖边真伪</button>
+            <div id="verify-box" class="muted">生成图谱后可核验</div>
+          </section>
+
+          <section class="card">
+            <h2>主动学习：待确认依赖</h2>
+            <button id="review-btn">找出最不确定的边</button>
+            <div id="review-box" class="muted">系统挑出攻防语料证据最弱的边，请你确认或纠错</div>
+          </section>
+        </div>
+      </details>
+    </aside>
+
+    <!-- 知识点详情抽屉：点节点时从右侧滑出 -->
+    <aside id="detail-drawer" class="side-drawer">
+      <button id="detail-close" class="drawer-close" aria-label="关闭详情">×</button>
+      <h2 id="detail-title"></h2>
+      <div class="detail-tools">
+        <button id="detail-speak-btn" class="ghost-btn" type="button" title="朗读知识点讲解">朗读</button>
+        <button id="detail-stop-btn" class="ghost-btn" type="button" title="停止朗读">停止</button>
+      </div>
+      <p id="detail-explanation"></p>
+      <h3>实训资料</h3>
+      <ul id="detail-resources"></ul>
+      <button id="master-btn">标记已掌握</button>
+    </aside>
+
+    <!-- 引导式实训任务卡抽屉：步骤 / 关键操作 / 注意事项 / 自检 / 靶场 -->
+    <aside id="task-drawer" class="side-drawer">
+      <button id="task-close" class="drawer-close" aria-label="关闭任务卡">×</button>
+      <h2 id="task-title">实训任务卡</h2>
+      <p id="task-card-summary" class="muted"></p>
+      <div id="task-progress" class="task-progress"></div>
+      <div id="task-steps" class="task-steps"></div>
+      <h3>推荐靶场与工具</h3>
+      <ul id="task-labs" class="task-labs"></ul>
+      <p id="task-disclaimer" class="task-disclaimer"></p>
+    </aside>
+
+    <!-- AI 答疑抽屉：带当前场景/目标上下文 -->
+    <aside id="tutor-drawer" class="side-drawer tutor-drawer">
+      <button id="tutor-close" class="drawer-close" aria-label="关闭答疑">×</button>
+      <h2>AI 答疑导师</h2>
+      <div class="tutor-context-row">
+        <p id="tutor-context" class="muted">当前目标：未选择</p>
+        <button id="tutor-reset-btn" class="link-btn" type="button" title="清空当前目标的连续对话">新对话</button>
+      </div>
+      <p id="tutor-profile" class="tutor-profile">画像：提问时自动读取已掌握 / 错题 / 当前步骤</p>
+      <div id="tutor-messages" class="tutor-messages" aria-live="polite"></div>
+
+      <details id="tutor-site-details" class="tutor-site">
+        <summary>现场情况（可选，打靶场时填写）</summary>
+        <div class="tutor-site-grid">
+          <label>靶场<input id="tutor-site-lab" list="tutor-lab-options" maxlength="40" placeholder="DVWA / pikachu / TryHackMe / ANY.RUN" /></label>
+          <label>关卡/步骤<input id="tutor-site-step" maxlength="40" placeholder="第 3 关 / 第 2 步" /></label>
+          <label class="wide">皮卡丘关卡<select id="tutor-site-point"><option value="">不指定（按现场/目标自动匹配）</option></select></label>
+          <label class="wide">你输入/做了什么<textarea id="tutor-site-action" rows="2" maxlength="300" placeholder="例如：在 DVWA SQL Injection 页面输入 ..."></textarea></label>
+          <label>期望结果<input id="tutor-site-expected" maxlength="120" placeholder="例如：返回数据库版本" /></label>
+          <label>实际结果<input id="tutor-site-actual" maxlength="120" placeholder="例如：页面报错 / 没反应" /></label>
+          <label class="wide">报错/补充<textarea id="tutor-site-error" rows="2" maxlength="300" placeholder="可粘贴报错文本，或描述截图内容"></textarea></label>
+        </div>
+        <p class="muted">填写后，AI 会结合你的靶场步骤排查；选了皮卡丘关卡，会按该关卡的源码和排查方向引导，不直接给完整答案。</p>
+      </details>
+      <datalist id="tutor-lab-options">
+        <option value="DVWA"></option>
+        <option value="PortSwigger Web Security Academy"></option>
+        <option value="TryHackMe"></option>
+        <option value="Hack The Box"></option>
+        <option value="ANY.RUN"></option>
+        <option value="REMnux"></option>
+      </datalist>
+
+      <div class="tutor-input-row">
+        <textarea id="tutor-input" rows="2" maxlength="500" placeholder="例如：SQL注入和盲注有什么区别？"></textarea>
+        <div class="tutor-input-actions">
+          <button id="tutor-mic-btn" class="ghost-btn" type="button" title="语音输入问题">语音</button>
+          <button id="tutor-send-btn" type="button">发送</button>
+        </div>
+      </div>
+      <p id="tutor-status" class="muted">只回答攻防学习问题；涉及未授权攻击会拒绝。</p>
+    </aside>
+
+    <button id="tutor-toggle" class="tutor-toggle" type="button" title="向 AI 提问">问 AI</button>
+  </main>
+
+  <!-- 登录 / 注册浮层：未登录时覆盖全屏，登录成功后隐藏 -->
+  <div id="auth-gate" class="auth-gate hidden">
+    <div class="auth-card">
+      <h1>网络攻防实训智能导教系统</h1>
+      <p class="auth-sub">登录后即可生成攻防知识图谱、进行能力诊断与实训排程</p>
+      <div class="auth-tabs">
+        <button id="tab-login" class="active" type="button">登录</button>
+        <button id="tab-register" type="button">注册</button>
+      </div>
+      <form id="login-form" class="auth-form">
+        <input id="login-username" placeholder="用户名" autocomplete="username" />
+        <input id="login-password" type="password" placeholder="口令" autocomplete="current-password" />
+        <button type="submit">登录</button>
+      </form>
+      <form id="register-form" class="auth-form hidden">
+        <input id="register-username" placeholder="用户名（≥3位）" autocomplete="username" />
+        <input id="register-password" type="password" placeholder="口令（≥6位）" autocomplete="new-password" />
+        <button type="submit">注册（默认学员）</button>
+      </form>
+      <p id="auth-error" class="auth-error"></p>
+      <div id="compliance-notice" class="compliance-notice"></div>
+      <p class="auth-hint">首次使用默认管理员：admin / admin123</p>
+    </div>
+  </div>
+
+  <!-- 加载前端打包后的 JS（由 main.ts 等 TypeScript 编译而来） -->
+  <script type="module" src="dist/main.js"></script>
+</body>
+</html>

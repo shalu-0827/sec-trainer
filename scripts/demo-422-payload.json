@@ -1,0 +1,1 @@
+{"target":"测试目标","nodes":[{"id":"测试目标","name":"测试目标","difficulty":1},{"id":"A","name":"前置A","difficulty":1},{"id":"B","name":"前置B","difficulty":1}],"edges":[{"from":"A","to":"B"},{"from":"B","to":"A"},{"from":"A","to":"A"},{"from":"不存在节点","to":"测试目标"}]}
